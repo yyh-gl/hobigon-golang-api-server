@@ -1,12 +1,10 @@
 package blog_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/blog"
-	"github.com/yyh-gl/hobigon-golang-api-server/app/infra/dto"
 )
 
 func TestNewBlog(t *testing.T) {
@@ -100,11 +98,10 @@ func TestBlog_CreateLikeMessage(t *testing.T) {
 	}
 }
 
-func TestConvertToEntity(t *testing.T) {
-	d := dto.BlogDTO{Title: "dto-title", Count: 5}
-	b := blog.ConvertToEntity(context.Background(), d)
-	if got := b.Title().String(); got != "dto-title" {
-		t.Errorf("Title = %q, want \"dto-title\"", got)
+func TestReconstruct(t *testing.T) {
+	b := blog.Reconstruct("saved-title", 5)
+	if got := b.Title().String(); got != "saved-title" {
+		t.Errorf("Title = %q, want \"saved-title\"", got)
 	}
 	if got := b.Count().Int(); got != 5 {
 		t.Errorf("Count = %d, want 5", got)

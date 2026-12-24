@@ -2,6 +2,8 @@ package dto
 
 import (
 	"time"
+
+	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/blog"
 )
 
 // BlogDTO : ブログ用のDTO
@@ -16,4 +18,9 @@ type BlogDTO struct {
 // TableName : DBアクセスにおける対応テーブル名
 func (b BlogDTO) TableName() string {
 	return "blog_posts"
+}
+
+// ToDomainModel : DTOからドメインモデルへ変換
+func (b BlogDTO) ToDomainModel() blog.Blog {
+	return blog.Reconstruct(b.Title, b.Count)
 }
