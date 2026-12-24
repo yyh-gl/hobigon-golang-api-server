@@ -81,12 +81,12 @@ func (n notification) NotifyTodayTasksToSlack(ctx context.Context) (int, error) 
 
 // NotifyPokemonEvent : Notify event notifications about Pokemon card to Slack.
 func (n notification) NotifyPokemonEvent(ctx context.Context) (int, error) {
-	notifications, err := crawlNotifications()
+	notifications, err := crawlNotifications(ctx, pokemonInfoURL)
 	if err != nil {
 		return 0, err
 	}
 
-	events := extractNewEventNotifications(notifications)
+	events := extractNewEventNotifications(notifications, nowFunc())
 	if err := n.sg.SendPokemonEvents(ctx, events); err != nil {
 		return 0, err
 	}
@@ -103,12 +103,21 @@ func (n notification) NotifyToLINE(ctx context.Context, botKey, messageKey strin
 	return n.lg.SendMessage(ctx, botKey, line.LINE{Text: msg})
 }
 
-func crawlNotifications() ([]pokemon.Notification, error) {
-	c := colly.NewCollector()
+// pokemonInfoURL : ポケモンカード公式サイトのお知らせ一覧
+const pokemonInfoURL = "https://www.pokemon-card.com/info"
+
+func crawlNotifications(ctx context.Context, url string) ([]pokemon.Notification, error) {
+	c := colly.NewCollector(colly.StdlibContext(ctx))
 
 	var events []pokemon.Notification
+	invalidNum := 0
 	c.OnHTML("li.List_item a div.List_body", func(e *colly.HTMLElement) {
 		strs := strings.Split(e.Text, "\n")
+		if len(strs) < 4 {
+			invalidNum++
+			log.Error(ctx, fmt.Errorf("unexpected format of pokemon notification: %q", e.Text))
+			return
+		}
 		events = append(events, pokemon.NewNotification(
 			strings.TrimSpace(strs[1]),
 			strings.TrimSpace(strs[2]),
@@ -116,15 +125,18 @@ func crawlNotifications() ([]pokemon.Notification, error) {
 		))
 	})
 
-	if err := c.Visit("https://www.pokemon-card.com/info"); err != nil {
+	if err := c.Visit(url); err != nil {
 		return nil, err
 	}
 
+	// 1件も読み取れない場合はサイトの構造が変わった可能性が高く、「新着なし」と区別する
+	if len(events) == 0 && invalidNum > 0 {
+		return nil, fmt.Errorf("failed to parse all %d pokemon notifications", invalidNum)
+	}
 	return events, nil
 }
 
-func extractNewEventNotifications(notifications []pokemon.Notification) []pokemon.Notification {
-	now := time.Now()
+func extractNewEventNotifications(notifications []pokemon.Notification, now time.Time) []pokemon.Notification {
 	existenceMap := make(map[string]struct{})
 	events := make([]pokemon.Notification, 0, len(notifications))
 	for _, n := range notifications {

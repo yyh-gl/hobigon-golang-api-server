@@ -11,6 +11,9 @@ type Notification struct {
 	date     string
 }
 
+// jst : お知らせの日付は日本時間のため、実行環境のタイムゾーンによらず日本時間で比較する
+var jst = time.FixedZone("Asia/Tokyo", 9*60*60)
+
 // importantEventKeywords are the keywords to judge whether the event is important or not.
 var importantEventKeywords = []string{
 	"シティリーグ",
@@ -33,12 +36,12 @@ func (n Notification) IsEventCategory() bool {
 }
 
 func (n Notification) IsReceivedInToday(now time.Time) bool {
-	today := now.Format("2006.1.2")
+	today := now.In(jst).Format("2006.1.2")
 	return n.date == today
 }
 
 func (n Notification) IsReceivedInYesterday(now time.Time) bool {
-	yesterday := now.Add(-24 * time.Hour).Format("2006.1.2")
+	yesterday := now.In(jst).AddDate(0, 0, -1).Format("2006.1.2")
 	return n.date == yesterday
 }
 

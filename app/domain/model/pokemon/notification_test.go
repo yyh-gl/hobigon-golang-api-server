@@ -84,3 +84,17 @@ func TestTitle(t *testing.T) {
 		t.Errorf("Title() = %q, want \"シティリーグ\"", got)
 	}
 }
+
+func TestIsReceived_NowIsUTC(t *testing.T) {
+	// 日本時間では2024-06-16 07:00
+	now := time.Date(2024, 6, 15, 22, 0, 0, 0, time.UTC)
+
+	today := pokemon.NewNotification("イベント", "title", "2024.6.16")
+	if !today.IsReceivedInToday(now) {
+		t.Error("IsReceivedInToday() = false, want true")
+	}
+	yesterday := pokemon.NewNotification("イベント", "title", "2024.6.15")
+	if !yesterday.IsReceivedInYesterday(now) {
+		t.Error("IsReceivedInYesterday() = false, want true")
+	}
+}
