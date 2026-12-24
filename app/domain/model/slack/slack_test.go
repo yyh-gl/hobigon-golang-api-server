@@ -81,3 +81,12 @@ func TestCreateTaskMessage_ZeroTasks(t *testing.T) {
 		t.Errorf("CreateTaskMessage() = %q, should not contain %q", msg, "Dead Tasks")
 	}
 }
+
+func TestCreateTaskMessage_EscapesTitle(t *testing.T) {
+	tasks := []task.Task{{Title: "A->B & <!channel>", ShortURL: "https://notion.so/1"}}
+	got := slack.Slack{}.CreateTaskMessage(tasks, tasks)
+	want := "<https://notion.so/1|A-&gt;B &amp; &lt;!channel&gt;>"
+	if c := strings.Count(got, want); c != 2 {
+		t.Errorf("CreateTaskMessage() = %q, want %q to appear twice", got, want)
+	}
+}

@@ -65,7 +65,7 @@ func (s slack) SendLikeNotification(ctx context.Context, blog modelB.Blog) error
 	data := modelS.Slack{
 		Username: "くりぼー",
 		Channel:  "51_tech_blog",
-		Text:     blog.CreateLikeMessage(),
+		Text:     modelS.EscapeText(blog.CreateLikeMessage()),
 	}
 
 	if err := s.send(ctx, data); err != nil {
@@ -80,7 +80,7 @@ func (s slack) SendPokemonEvents(ctx context.Context, events []pokemon.Notificat
 		text += "新しいイベント情報はありません。"
 	} else {
 		for _, e := range events {
-			text += "・" + e.Title()
+			text += "・" + modelS.EscapeText(e.Title())
 			if e.IsImportantEvent() {
 				text += ":star2:"
 			}
