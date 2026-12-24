@@ -23,7 +23,10 @@ func main() {
 	log.NewLogger()
 
 	diContainer := initApp()
-	defer func() { _ = diContainer.DB.Close() }()
+	// テスト環境以外ではDBへ接続していないためnilになる
+	if diContainer.DB != nil {
+		defer func() { _ = diContainer.DB.Close() }()
+	}
 
 	router := newRouter(diContainer)
 
