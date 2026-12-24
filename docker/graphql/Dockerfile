@@ -1,6 +1,6 @@
 FROM golang:1.27.3-alpine AS builder
 
-WORKDIR /go/src/github.com/yyh-gl/hobigon-golang-graphql-server
+WORKDIR /go/src/github.com/yyh-gl/hobigon-golang-api-server
 
 ARG VERSION
 
@@ -28,6 +28,6 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certifi
 COPY --from=builder /go/src/github.com/yyh-gl/hobigon-golang-api-server/cmd/graphql/bin/graphql-server /app/graphql-server
 COPY --from=builder /tmp /tmp
 
-EXPOSE 8080
+EXPOSE 8081
 
 CMD ["/app/graphql-server"]
