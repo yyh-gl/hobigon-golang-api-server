@@ -94,7 +94,7 @@ type NotionTaskDTO struct {
 		} `json:"properties"`
 		URL string `json:"url"`
 	} `json:"results"`
-	NextCursor any    `json:"next_cursor"`
+	NextCursor string `json:"next_cursor"`
 	HasMore    bool   `json:"has_more"`
 	Type       string `json:"type"`
 	Page       struct {
