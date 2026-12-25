@@ -2,9 +2,10 @@ package line
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 
@@ -18,6 +19,8 @@ import (
 var botChannelAccessTokenEnvVars = map[string]string{
 	"son": "SON_LINE_BOT_CHANNEL_ACCESS_TOKEN",
 }
+
+var lineHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 type line struct{}
 
@@ -33,7 +36,7 @@ func (l line) SendMessage(ctx context.Context, botKey string, msg modelLine.LINE
 		return gateway.ErrLINEBotKeyNotFound
 	}
 
-	bot, err := messaging_api.NewMessagingApiAPI(os.Getenv(envVar))
+	bot, err := messaging_api.NewMessagingApiAPI(os.Getenv(envVar), messaging_api.WithHTTPClient(lineHTTPClient))
 	if err != nil {
 		if app.IsTest() {
 			return nil
@@ -41,13 +44,13 @@ func (l line) SendMessage(ctx context.Context, botKey string, msg modelLine.LINE
 		return fmt.Errorf("failed to create LINE messaging api client: %w", err)
 	}
 
-	_, err = bot.Broadcast(&messaging_api.BroadcastRequest{
+	_, err = bot.WithContext(ctx).Broadcast(&messaging_api.BroadcastRequest{
 		Messages: []messaging_api.MessageInterface{
 			&messaging_api.TextMessage{Text: msg.Text},
 		},
 	}, "")
 	if err != nil && !app.IsTest() {
-		return errors.New("failed to send LINE broadcast message: " + err.Error())
+		return fmt.Errorf("failed to send LINE broadcast message: %w", err)
 	}
 	return nil
 }
