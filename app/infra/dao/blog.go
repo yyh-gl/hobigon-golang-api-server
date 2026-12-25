@@ -36,8 +36,7 @@ func (b blog) Create(ctx context.Context, blog model.Blog) (model.Blog, error) {
 		return model.Blog{}, fmt.Errorf("gorm.Create(blog)内でのエラー: %w", err)
 	}
 
-	createdBlog := model.ConvertToEntity(ctx, blogDTO)
-	return createdBlog, nil
+	return blogDTO.ToDomainModel(), nil
 }
 
 // FindByTitle : タイトルからブログ情報を1件取得
@@ -51,8 +50,7 @@ func (b blog) FindByTitle(ctx context.Context, title string) (model.Blog, error)
 		return model.Blog{}, fmt.Errorf("gorm.First(blog)内でのエラー: %w", err)
 	}
 
-	blog := model.ConvertToEntity(ctx, blogDTO)
-	return blog, nil
+	return blogDTO.ToDomainModel(), nil
 }
 
 // Update : ブログ情報を1件更新
@@ -68,6 +66,5 @@ func (b blog) Update(ctx context.Context, blog model.Blog) (model.Blog, error) {
 		return model.Blog{}, fmt.Errorf("gorm.Save(blog)内でのエラー: %w", err)
 	}
 
-	updatedBlog := model.ConvertToEntity(ctx, blogDTO)
-	return updatedBlog, nil
+	return blogDTO.ToDomainModel(), nil
 }

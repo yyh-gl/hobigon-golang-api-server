@@ -28,6 +28,14 @@ func NewBlog(title string) (Blog, error) {
 	}, nil
 }
 
+// Reconstruct : 永続化済みの値から Blog ドメインモデルを復元
+func Reconstruct(title string, count int) Blog {
+	return Blog{
+		title: Title(title),
+		count: Count(count),
+	}
+}
+
 // Title : titleのゲッター
 func (b Blog) Title() Title {
 	return b.title
