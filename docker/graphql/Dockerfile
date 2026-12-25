@@ -18,15 +18,18 @@ RUN go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 RUN go install github.com/air-verse/air@latest
 RUN go install github.com/google/wire/cmd/wire@latest
 RUN go install github.com/99designs/gqlgen@latest
+
+FROM builder AS release-build
+
 RUN make build target=graphql version=$VERSION
 
 FROM gcr.io/distroless/base
 
 ENV TZ="Asia/Tokyo"
 
-COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=builder /go/src/github.com/yyh-gl/hobigon-golang-graphql-server/cmd/graphql/bin/graphql-server /app/graphql-server
-COPY --from=builder /tmp /tmp
+COPY --from=release-build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=release-build /go/src/github.com/yyh-gl/hobigon-golang-graphql-server/cmd/graphql/bin/graphql-server /app/graphql-server
+COPY --from=release-build /tmp /tmp
 
 EXPOSE 8081
 
