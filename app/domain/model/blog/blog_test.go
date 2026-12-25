@@ -18,6 +18,8 @@ func TestNewBlog(t *testing.T) {
 		{"正常系：1文字", "a", false},
 		{"正常系：50文字", strings.Repeat("a", 50), false},
 		{"異常系：51文字", strings.Repeat("a", 51), true},
+		{"正常系：マルチバイト50文字", strings.Repeat("あ", 50), false},
+		{"異常系：マルチバイト51文字", strings.Repeat("あ", 51), true},
 		{"正常系：空文字", "", false},
 	}
 	for _, tt := range tests {

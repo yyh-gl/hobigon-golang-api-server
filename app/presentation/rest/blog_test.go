@@ -34,6 +34,13 @@ func TestBlogHandler_Create(t *testing.T) {
 				statusCode: http.StatusCreated,
 			},
 		},
+		{ // 正常系：50バイトを超える日本語タイトル
+			title: "日本語のブログタイトルは二十文字くらい",
+			want: want{
+				body:       `{"title":"日本語のブログタイトルは二十文字くらい","count":0}`,
+				statusCode: http.StatusCreated,
+			},
+		},
 		{ // 異常系：51文字タイトル
 			title: "hoge-hoge-hoge-hoge-hoge-hoge-hoge-hoge-hoge-title-over",
 			want: want{

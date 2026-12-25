@@ -3,9 +3,11 @@ package notion
 // FIXME: Trello -> Notion への移行を突貫工事で作ったのでリファクタ推奨
 
 type FetchTasksRequestBody struct {
-	PageSize int    `json:"page_size"`
-	Filter   any    `json:"filter,omitempty"`
-	Sorts    []Sort `json:"sorts,omitempty"`
+	PageSize int `json:"page_size"`
+	// StartCursor : 2ページ目以降を取得するさいに、前ページのnext_cursorを指定
+	StartCursor string `json:"start_cursor,omitempty"`
+	Filter      any    `json:"filter,omitempty"`
+	Sorts       []Sort `json:"sorts,omitempty"`
 }
 
 type SingleFilter struct {

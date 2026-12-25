@@ -32,15 +32,15 @@ func NewTask() gateway.Task {
 	}
 }
 
-func (t task) fetchTasks(ctx context.Context, body notion.FetchTasksRequestBody) (model.List, error) {
-	url := fmt.Sprintf("https://api.notion.com/v1/databases/%s/query", t.NotionDatabaseID)
-
+// doRequest : Notion APIにリクエストを送信し、レスポンスボディを返却
+// 400以上のステータスコードはエラーとして扱う
+func (t task) doRequest(ctx context.Context, method, url string, body any) ([]byte, error) {
 	bodyBytes, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+	req, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -55,16 +55,38 @@ func (t task) fetchTasks(ctx context.Context, body notion.FetchTasksRequestBody)
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	resp, err := io.ReadAll(res.Body)
+	resBody, err := io.ReadAll(res.Body)
 	if err != nil {
 		return nil, err
 	}
-
-	var taskDTO notion.NotionTaskDTO
-	if err := json.Unmarshal(resp, &taskDTO); err != nil {
-		return nil, err
+	if res.StatusCode >= http.StatusBadRequest {
+		return nil, fmt.Errorf("notion API returned status %d: %s", res.StatusCode, resBody)
 	}
-	return taskDTO.ToTaskListDomainModel(ctx), nil
+	return resBody, nil
+}
+
+// fetchTasks : 条件に合致するタスクを全ページ分取得
+func (t task) fetchTasks(ctx context.Context, body notion.FetchTasksRequestBody) (model.List, error) {
+	url := fmt.Sprintf("https://api.notion.com/v1/databases/%s/query", t.NotionDatabaseID)
+
+	var tasks model.List
+	for {
+		resp, err := t.doRequest(ctx, http.MethodPost, url, body)
+		if err != nil {
+			return nil, err
+		}
+
+		var taskDTO notion.NotionTaskDTO
+		if err := json.Unmarshal(resp, &taskDTO); err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, taskDTO.ToTaskListDomainModel(ctx)...)
+
+		if !taskDTO.HasMore || taskDTO.NextCursor == "" {
+			return tasks, nil
+		}
+		body.StartCursor = taskDTO.NextCursor
+	}
 }
 
 // FetchActiveTasks : 『To Do』および『Doing』ステータスのタスクをすべて取得
@@ -102,31 +124,6 @@ func (t task) UpdateTaskStatus(ctx context.Context, tsk model.Task, status model
 			},
 		},
 	}
-	bodyBytes, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, url, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return err
-	}
-	req.Header.Add("Accept", "application/json")
-	req.Header.Add("Content-Type", "application/json")
-	req.Header.Add("Authorization", fmt.Sprintf("Bearer %s", t.NotionAPIToken))
-	req.Header.Add("Notion-Version", "2022-06-28")
-
-	res, err := notionHTTPClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, res.Body)
-		_ = res.Body.Close()
-	}()
-	if res.StatusCode >= 400 {
-		body, _ := io.ReadAll(res.Body)
-		return fmt.Errorf("notion API returned status %d: %s", res.StatusCode, body)
-	}
-	return nil
+	_, err := t.doRequest(ctx, http.MethodPatch, url, body)
+	return err
 }
