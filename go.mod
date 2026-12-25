@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/99designs/gqlgen v0.17.90
 	github.com/go-playground/validator/v10 v10.30.6
-	github.com/go-sql-driver/mysql v1.10.0
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gocolly/colly/v2 v2.3.0
 	github.com/google/wire v0.7.0
