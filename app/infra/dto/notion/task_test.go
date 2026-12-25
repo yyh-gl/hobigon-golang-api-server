@@ -254,3 +254,25 @@ func TestToTaskListDomainModel_InvalidTaskDoesNotDropValidTask(t *testing.T) {
 		t.Fatalf("len(got) = %d, want 2", len(got))
 	}
 }
+
+func TestToTaskListDomainModel_JoinsSplitTitle(t *testing.T) {
+	body := `{"results": [{
+		"id": "task-1",
+		"properties": {
+			"Name": {"title": [{"plain_text": "請求書を"}, {"plain_text": "必ず"}, {"plain_text": "送る"}]}
+		}
+	}]}`
+	var dto notion.NotionTaskDTO
+	if err := json.Unmarshal([]byte(body), &dto); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v", err)
+	}
+
+	got := dto.ToTaskListDomainModel(context.Background())
+
+	if len(got) != 1 {
+		t.Fatalf("len(got) = %d, want 1", len(got))
+	}
+	if want := "請求書を必ず送る"; got[0].Title != want {
+		t.Errorf("Title = %q, want %q", got[0].Title, want)
+	}
+}

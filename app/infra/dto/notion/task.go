@@ -3,6 +3,7 @@ package notion
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/task"
@@ -94,7 +95,7 @@ type NotionTaskDTO struct {
 		} `json:"properties"`
 		URL string `json:"url"`
 	} `json:"results"`
-	NextCursor any    `json:"next_cursor"`
+	NextCursor string `json:"next_cursor"`
 	HasMore    bool   `json:"has_more"`
 	Type       string `json:"type"`
 	Page       struct {
@@ -121,6 +122,12 @@ func (dto NotionTaskDTO) ToTaskListDomainModel(ctx context.Context) task.List {
 			continue
 		}
 
+		// 途中に装飾やリンクがあるタイトルは複数要素に分割されるため、すべて連結する
+		var title strings.Builder
+		for _, t := range r.Properties.Name.Title {
+			title.WriteString(t.PlainText)
+		}
+
 		var deadline *time.Time
 		if r.Properties.Deadline.Date.Start != "" {
 			t, err := parseNotionDate(r.Properties.Deadline.Date.Start)
@@ -133,7 +140,7 @@ func (dto NotionTaskDTO) ToTaskListDomainModel(ctx context.Context) task.List {
 
 		tasks = append(tasks, task.Task{
 			ID:            r.ID,
-			Title:         r.Properties.Name.Title[0].PlainText,
+			Title:         title.String(),
 			Description:   "",
 			Deadline:      deadline,
 			Status:        task.Status(r.Properties.Status.Select.Name),
