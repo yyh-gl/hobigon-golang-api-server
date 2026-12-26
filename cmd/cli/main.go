@@ -11,12 +11,7 @@ import (
 
 func main() {
 	diContainer := initApp()
-	defer func() {
-		sqlDB, err := diContainer.DB.DB()
-		if err == nil {
-			_ = sqlDB.Close()
-		}
-	}()
+	defer func() { _ = diContainer.DB.Close() }()
 
 	cliApp := cli.NewApp()
 

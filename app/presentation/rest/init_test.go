@@ -17,12 +17,7 @@ var (
 
 func TestMain(m *testing.M) {
 	DIContainer = test.InitTestApp()
-	defer func() {
-		sqlDB, err := DIContainer.DB.DB()
-		if err == nil {
-			_ = sqlDB.Close()
-		}
-	}()
+	defer func() { _ = DIContainer.DB.Close() }()
 
 	Router = mux.NewRouter()
 	// Blog handlers

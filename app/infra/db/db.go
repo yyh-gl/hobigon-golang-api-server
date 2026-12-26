@@ -5,13 +5,10 @@ import (
 	"strings"
 	"time"
 
-	mysqld "github.com/go-sql-driver/mysql"
-	"github.com/glebarez/sqlite"
-	"gorm.io/driver/mysql"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
-	"gorm.io/plugin/opentelemetry/tracing"
-
+	"github.com/go-sql-driver/mysql"
+	"github.com/jinzhu/gorm"
+	_ "github.com/jinzhu/gorm/dialects/mysql"
+	_ "github.com/mattn/go-sqlite3"
 	"github.com/yyh-gl/hobigon-golang-api-server/app"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/infra/dto"
 )
@@ -36,7 +33,7 @@ func newMySQLConnect() *DB {
 		panic(err.Error())
 	}
 
-	conf := mysqld.Config{
+	conf := mysql.Config{
 		Net:       "tcp",
 		Addr:      os.Getenv("MYSQL_HOST") + ":" + os.Getenv("MYSQL_PORT"),
 		DBName:    os.Getenv("MYSQL_DATABASE"),
@@ -49,9 +46,7 @@ func newMySQLConnect() *DB {
 
 CONNECT:
 
-	db, err := gorm.Open(mysql.Open(conf.FormatDSN()), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
+	db, err := gorm.Open("mysql", conf.FormatDSN())
 	if err != nil {
 		if app.IsDev() {
 			if strings.Contains(err.Error(), "connection refused") {
@@ -63,10 +58,6 @@ CONNECT:
 		panic(err.Error())
 	}
 
-	if err := db.Use(tracing.NewPlugin()); err != nil {
-		panic(err.Error())
-	}
-
 	migrate(db)
 
 	return db
@@ -74,9 +65,7 @@ CONNECT:
 
 // newSQLiteConnect : DB（SQLite）コネクションを生成
 func newSQLiteConnect() *DB {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
+	db, err := gorm.Open("sqlite3", ":memory:")
 	if err != nil {
 		panic(err.Error())
 	}
@@ -88,7 +77,5 @@ func newSQLiteConnect() *DB {
 
 // migrate : マイグレーション実施
 func migrate(db *DB) {
-	if err := db.AutoMigrate(&dto.BlogDTO{}); err != nil {
-		panic(err.Error())
-	}
+	db.AutoMigrate(&dto.BlogDTO{})
 }
