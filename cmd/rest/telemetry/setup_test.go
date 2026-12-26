@@ -16,6 +16,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/grpc"
 
+	"github.com/yyh-gl/hobigon-golang-api-server/app"
 	"github.com/yyh-gl/hobigon-golang-api-server/cmd/rest/telemetry"
 )
 
@@ -168,6 +169,7 @@ func TestSetup_AttachesResource(t *testing.T) {
 	}
 	want := map[string]string{
 		"service.name":                "hobigon-rest",
+		"service.version":             app.GetVersion(),
 		"deployment.environment.name": "production",
 	}
 	for _, r := range c.resources {
@@ -176,8 +178,8 @@ func TestSetup_AttachesResource(t *testing.T) {
 			got[attr.GetKey()] = attr.GetValue().GetStringValue()
 		}
 		for k, v := range want {
-			if got[k] != v {
-				t.Errorf("resource attribute %s = %q, want %q", k, got[k], v)
+			if gotValue, ok := got[k]; !ok || gotValue != v {
+				t.Errorf("resource attribute %s = %q (exists: %t), want %q", k, gotValue, ok, v)
 			}
 		}
 		// 複数のPodから届く同じ系列を区別するために必要
