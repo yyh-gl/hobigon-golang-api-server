@@ -3,7 +3,7 @@ package telemetry
 import (
 	"context"
 	"errors"
-	"os"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
@@ -20,63 +20,64 @@ import (
 	"github.com/yyh-gl/hobigon-golang-api-server/app"
 )
 
-func SetupOTel(ctx context.Context) (shutdown func(context.Context) error, err error) {
-	if os.Getenv("APP_ENV") == "test" {
-		return func(context.Context) error { return nil }, nil
-	}
+const shutdownTimeout = 5 * time.Second
 
-	var shutdowns []func(context.Context) error
-	shutdown = func(ctx context.Context) error {
-		var errs []error
-		for i := len(shutdowns) - 1; i >= 0; i-- {
-			errs = append(errs, shutdowns[i](ctx))
-		}
-		return errors.Join(errs...)
+// Setup : トレース・メトリクス・ログの送信を開始し、未送信分を送り切って終了する関数を返却
+// 送信先などはOpenTelemetry標準の環境変数（OTEL_EXPORTER_OTLP_ENDPOINTなど）で指定する
+func Setup(ctx context.Context) (shutdown func() error, err error) {
+	if app.IsTest() {
+		return func() error { return nil }, nil
 	}
 
 	res, err := resource.New(ctx,
+		resource.WithTelemetrySDK(),
 		resource.WithAttributes(
 			semconv.ServiceName("hobigon-rest"),
 			semconv.ServiceVersion(app.GetVersion()),
 		),
+		resource.WithFromEnv(),
 	)
 	if err != nil {
-		return shutdown, err
+		return nil, err
 	}
-
 	traceExporter, err := otlptracegrpc.New(ctx)
 	if err != nil {
-		return shutdown, err
+		return nil, err
 	}
-	tp := sdktrace.NewTracerProvider(
+	metricExporter, err := otlpmetricgrpc.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	logExporter, err := otlploggrpc.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	tracerProvider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(traceExporter),
 		sdktrace.WithResource(res),
 	)
-	otel.SetTracerProvider(tp)
-	otel.SetTextMapPropagator(propagation.TraceContext{})
-	shutdowns = append(shutdowns, tp.Shutdown)
-
-	metricExporter, err := otlpmetricgrpc.New(ctx)
-	if err != nil {
-		return shutdown, err
-	}
-	mp := sdkmetric.NewMeterProvider(
+	meterProvider := sdkmetric.NewMeterProvider(
 		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)),
 		sdkmetric.WithResource(res),
 	)
-	otel.SetMeterProvider(mp)
-	shutdowns = append(shutdowns, mp.Shutdown)
-
-	logExporter, err := otlploggrpc.New(ctx)
-	if err != nil {
-		return shutdown, err
-	}
-	lp := sdklog.NewLoggerProvider(
+	loggerProvider := sdklog.NewLoggerProvider(
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(logExporter)),
 		sdklog.WithResource(res),
 	)
-	global.SetLoggerProvider(lp)
-	shutdowns = append(shutdowns, lp.Shutdown)
+	otel.SetTracerProvider(tracerProvider)
+	otel.SetMeterProvider(meterProvider)
+	global.SetLoggerProvider(loggerProvider)
+	otel.SetTextMapPropagator(propagation.TraceContext{})
 
-	return shutdown, nil
+	return func() error {
+		// 終了時には呼び出し元のcontextがキャンセル済みのことがあり、引き継ぐと未送信分が失われる
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		return errors.Join(
+			tracerProvider.Shutdown(ctx),
+			meterProvider.Shutdown(ctx),
+			loggerProvider.Shutdown(ctx),
+		)
+	}, nil
 }

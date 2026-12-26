@@ -22,12 +22,16 @@ func main() {
 
 	log.NewLogger()
 
-	shutdown, err := telemetry.SetupOTel(ctx)
+	shutdownTelemetry, err := telemetry.Setup(ctx)
 	if err != nil {
 		log.Error(ctx, fmt.Errorf("failed to setup OpenTelemetry: %w", err))
 		os.Exit(1)
 	}
-	defer func() { _ = shutdown(ctx) }()
+	defer func() {
+		if err := shutdownTelemetry(); err != nil {
+			log.Error(context.Background(), fmt.Errorf("failed to shutdown OpenTelemetry: %w", err))
+		}
+	}()
 
 	diContainer := initApp()
 	// テスト環境以外ではDBへ接続していないためnilになる
