@@ -5,6 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -55,5 +59,23 @@ func TestCrawlNotifications_CanceledContext(t *testing.T) {
 	cancel()
 	if _, err := crawlNotifications(ctx, newInfoServer(t, validItem)); err == nil {
 		t.Error("crawlNotifications() error = nil, want error")
+	}
+}
+
+func TestCrawlNotifications_RecordsClientSpan(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).Tracer("test")
+	ctx, _ := tracer.Start(context.Background(), "parent")
+
+	if _, err := crawlNotifications(ctx, newInfoServer(t, validItem)); err != nil {
+		t.Fatal(err)
+	}
+
+	spans := recorder.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("recorded %d spans, want 1", len(spans))
+	}
+	if got := spans[0].SpanKind(); got != trace.SpanKindClient {
+		t.Errorf("span kind = %v, want %v", got, trace.SpanKindClient)
 	}
 }

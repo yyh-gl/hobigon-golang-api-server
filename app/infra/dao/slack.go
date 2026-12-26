@@ -22,6 +22,7 @@ import (
 // TODO: It's strange that this file is under the dao package, so fix it.
 
 // slackHTTPClient : リダイレクトは追従せず、エラーとして扱う
+// otelhttpはURL全体をトレースに記録し、秘密情報であるWebHook URLが漏れるため使用しない
 var slackHTTPClient = &http.Client{
 	Timeout: 10 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error {

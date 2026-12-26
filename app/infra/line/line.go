@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/yyh-gl/hobigon-golang-api-server/app"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/gateway"
@@ -20,7 +21,10 @@ var botChannelAccessTokenEnvVars = map[string]string{
 	"son": "SON_LINE_BOT_CHANNEL_ACCESS_TOKEN",
 }
 
-var lineHTTPClient = &http.Client{Timeout: 10 * time.Second}
+var lineHTTPClient = &http.Client{
+	Timeout:   10 * time.Second,
+	Transport: otelhttp.NewTransport(http.DefaultTransport),
+}
 
 type line struct{}
 

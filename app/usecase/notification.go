@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/pokemon"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/task"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/log"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // Notification : Notification用ユースケースのインターフェース
@@ -108,6 +110,7 @@ const pokemonInfoURL = "https://www.pokemon-card.com/info"
 
 func crawlNotifications(ctx context.Context, url string) ([]pokemon.Notification, error) {
 	c := colly.NewCollector(colly.StdlibContext(ctx))
+	c.WithTransport(otelhttp.NewTransport(http.DefaultTransport))
 
 	var events []pokemon.Notification
 	invalidNum := 0

@@ -4,10 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	modelT "github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/task"
 )
@@ -70,5 +74,23 @@ func TestSendTasks_CanceledContextDoesNotLeakURL(t *testing.T) {
 	}
 	if err != nil && strings.Contains(err.Error(), "secret-path") {
 		t.Errorf("error contains webhook URL: %v", err)
+	}
+}
+
+func TestSendTasks_DoesNotLeakURLToTrace(t *testing.T) {
+	setSlackServer(t, func(w http.ResponseWriter, r *http.Request) {})
+	recorder := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).Tracer("test")
+	ctx, parent := tracer.Start(context.Background(), "parent")
+
+	if err := NewSlack().SendTasks(ctx, nil, nil); err != nil {
+		t.Fatalf("SendTasks() error = %v", err)
+	}
+	parent.End()
+
+	for _, span := range recorder.Ended() {
+		if recorded := fmt.Sprint(span.Name(), span.Attributes(), span.Events()); strings.Contains(recorded, "secret-path") {
+			t.Errorf("span contains webhook URL: %s", recorded)
+		}
 	}
 }
