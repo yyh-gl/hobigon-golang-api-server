@@ -60,6 +60,8 @@ test/              # テスト用 Wire DI 定義とユーティリティ
 
 **ORM:** GORM v1（`github.com/jinzhu/gorm`）。テスト環境は SQLite、開発・本番は MySQL を使用（`APP_ENV` で切り替え）。
 
+**Observability:** RESTサーバはOpenTelemetryのトレース・メトリクス・ログをOTLP/gRPCでCollectorに送信する（初期化は`cmd/rest/telemetry`、`APP_ENV=test`では無効）。HTTPの件数・所要時間・ステータスは`otelhttp`が計測するため、同じものを自作しない。ログは`app/log`がstdoutとOpenTelemetryの両方に出力する（CLIはstdoutのみ）。外部通信のHTTPクライアントは`otelhttp.NewTransport`で計測するが、URL全体がトレースに残るため、URLに秘密情報を含むSlackには使わない。
+
 **GraphQL:** スキーマは `app/presentation/graphql/*.graphqls`。コード変更後 `make gqlgen` で `generated/` を再生成する。
 
 **環境変数:** `APP_ENV` で環境を制御（`test` / `develop` / 本番）。秘密情報は `.secret_env` に記述（Git 管理外）。

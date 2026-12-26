@@ -12,10 +12,12 @@ services:
     command: [ "sh", "-c", "air -c .air.rest.toml" ]
     environment:
       APP_ENV: "develop"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
     env_file:
       - .env.local
     depends_on:
       - db
+      - otel-collector
 
   graphql:
     build:
@@ -46,3 +48,11 @@ services:
       MYSQL_DATABASE: "hobigon"
     security_opt:
       - seccomp:unconfined
+
+  # 受け取ったテレメトリは`docker compose logs otel-collector`で確認できる
+  otel-collector:
+    image: otel/opentelemetry-collector:0.167.0
+    volumes:
+      - ./docker/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
