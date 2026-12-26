@@ -11,7 +11,12 @@ type Path = string
 func CreateHandlerFuncWithMiddleware(h http.HandlerFunc, path Path, handlerName string) (Path, http.HandlerFunc) {
 	h = CORS(h)
 	h = Recorder(h)
-	h = InstrumentOTel(h, path, handlerName)
+	h = CountActiveRequests(h)
+	instrumented := otelhttp.NewHandler(h, handlerName)
 
-	return path, otelhttp.NewHandler(h, handlerName).ServeHTTP
+	return path, func(w http.ResponseWriter, r *http.Request) {
+		// otelhttpはhttp.routeをr.Patternから取得するが、gorilla/muxはr.Patternを設定しない
+		r.Pattern = path
+		instrumented.ServeHTTP(w, r)
+	}
 }
