@@ -3,10 +3,17 @@ package middleware_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
+	"github.com/yyh-gl/hobigon-golang-api-server/app/log"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/presentation/rest/middleware"
 )
+
+func TestMain(m *testing.M) {
+	log.NewLogger()
+	os.Exit(m.Run())
+}
 
 func TestCreateHandlerFuncWithMiddleware_returnsCorrectPath(t *testing.T) {
 	h := func(w http.ResponseWriter, r *http.Request) {

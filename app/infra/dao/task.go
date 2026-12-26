@@ -37,15 +37,15 @@ func NewTask() gateway.Task {
 	}
 }
 
-func (t task) fetchTasks(ctx context.Context, body notion.FetchTasksRequestBody) (model.List, error) {
-	url := fmt.Sprintf("https://api.notion.com/v1/databases/%s/query", t.NotionDatabaseID)
-
+// doRequest : Notion APIにリクエストを送信し、レスポンスボディを返却
+// 400以上のステータスコードはエラーとして扱う
+func (t task) doRequest(ctx context.Context, method, url string, body any) ([]byte, error) {
 	bodyBytes, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+	req, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -60,48 +60,53 @@ func (t task) fetchTasks(ctx context.Context, body notion.FetchTasksRequestBody)
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	resp, err := io.ReadAll(res.Body)
+	resBody, err := io.ReadAll(res.Body)
 	if err != nil {
 		return nil, err
 	}
-
-	var taskDTO notion.NotionTaskDTO
-	if err := json.Unmarshal(resp, &taskDTO); err != nil {
-		return nil, err
+	if res.StatusCode >= http.StatusBadRequest {
+		return nil, fmt.Errorf("notion API returned status %d: %s", res.StatusCode, resBody)
 	}
-	return taskDTO.ToTaskListDomainModel(), nil
+	return resBody, nil
 }
 
-// FetchCautionAndToDoTasks : 今後1週間以内に期限が迫っているタスクと『To Do』レーンにあるタスクを取得
-// FIXME: Trello -> Notion への移行を突貫工事で作ったのでリファクタ推奨
-func (t task) FetchCautionAndToDoTasks(ctx context.Context) (model.List, error) {
+// fetchTasks : 条件に合致するタスクを全ページ分取得
+func (t task) fetchTasks(ctx context.Context, body notion.FetchTasksRequestBody) (model.List, error) {
+	url := fmt.Sprintf("https://api.notion.com/v1/databases/%s/query", t.NotionDatabaseID)
+
+	var tasks model.List
+	for {
+		resp, err := t.doRequest(ctx, http.MethodPost, url, body)
+		if err != nil {
+			return nil, err
+		}
+
+		var taskDTO notion.NotionTaskDTO
+		if err := json.Unmarshal(resp, &taskDTO); err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, taskDTO.ToTaskListDomainModel(ctx)...)
+
+		if !taskDTO.HasMore || taskDTO.NextCursor == "" {
+			return tasks, nil
+		}
+		body.StartCursor = taskDTO.NextCursor
+	}
+}
+
+// FetchActiveTasks : 『To Do』および『Doing』ステータスのタスクをすべて取得
+func (t task) FetchActiveTasks(ctx context.Context) (model.List, error) {
 	body := notion.FetchTasksRequestBody{
 		PageSize: defaultPageSize,
 		Filter: notion.OrFilter{
-			Or: []any{
-				notion.SingleFilter{
+			Or: []notion.SingleFilter{
+				{
 					Property: "Status",
-					Select:   &notion.Select{Equals: "Doing"},
+					Select:   &notion.Select{Equals: model.StatusToDo.String()},
 				},
-				notion.AndFilter{
-					And: []notion.SingleFilter{
-						{
-							Property: "Status",
-							Select:   &notion.Select{Equals: "To Do"},
-						},
-						{
-							Property: "Deadline",
-							Date: &notion.Date{
-								OnOrAfter: time.Now().Format("2006-01-02"),
-							},
-						},
-						{
-							Property: "Deadline",
-							Date: &notion.Date{
-								OnOrBefore: time.Now().Add(7 * 24 * time.Hour).Format("2006-01-02"),
-							},
-						},
-					},
+				{
+					Property: "Status",
+					Select:   &notion.Select{Equals: model.StatusDoing.String()},
 				},
 			},
 		},
@@ -113,27 +118,17 @@ func (t task) FetchCautionAndToDoTasks(ctx context.Context) (model.List, error) 
 	return t.fetchTasks(ctx, body)
 }
 
-func (t task) FetchDeadTasks(ctx context.Context) (model.List, error) {
-	body := notion.FetchTasksRequestBody{
-		PageSize: defaultPageSize,
-		Filter: notion.AndFilter{
-			And: []notion.SingleFilter{
-				{
-					Property: "Status",
-					Select:   &notion.Select{Equals: "To Do"},
-				},
-				{
-					Property: "Deadline",
-					Date: &notion.Date{
-						OnOrBefore: time.Now().Add(-1 * 24 * time.Hour).Format("2006-01-02"),
-					},
-				},
+// UpdateTaskStatus : 指定したタスクのステータスを更新
+func (t task) UpdateTaskStatus(ctx context.Context, tsk model.Task, status model.Status) error {
+	url := fmt.Sprintf("https://api.notion.com/v1/pages/%s", tsk.ID)
+
+	body := map[string]any{
+		"properties": map[string]any{
+			"Status": map[string]any{
+				"select": map[string]any{"name": status.String()},
 			},
 		},
-		Sorts: []notion.Sort{
-			{Property: "Deadline", Direction: "ascending"},
-			{Property: "Date Created", Direction: "ascending"},
-		},
 	}
-	return t.fetchTasks(ctx, body)
+	_, err := t.doRequest(ctx, http.MethodPatch, url, body)
+	return err
 }

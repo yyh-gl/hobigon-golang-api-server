@@ -38,11 +38,11 @@ func TestCreateTaskMessage(t *testing.T) {
 	due := time.Date(2024, 6, 15, 0, 0, 0, 0, time.UTC)
 
 	cautionTasks := []task.Task{
-		{Title: "タスクA", ShortURL: "https://short.url/a", Due: &due},
-		{Title: "タスクB", ShortURL: "https://short.url/b", Due: nil},
+		{Title: "タスクA", ShortURL: "https://short.url/a", Deadline: &due},
+		{Title: "タスクB", ShortURL: "https://short.url/b", Deadline: nil},
 	}
 	deadTasks := []task.Task{
-		{Title: "タスクC", ShortURL: "https://short.url/c", Due: &due},
+		{Title: "タスクC", ShortURL: "https://short.url/c", Deadline: &due},
 	}
 
 	s := slack.Slack{Channel: "00_today_tasks"}
@@ -64,5 +64,29 @@ func TestCreateTaskMessage(t *testing.T) {
 		if !strings.Contains(msg, c.sub) {
 			t.Errorf("CreateTaskMessage() missing %s (%q)", c.desc, c.sub)
 		}
+	}
+}
+
+func TestCreateTaskMessage_ZeroTasks(t *testing.T) {
+	s := slack.Slack{Channel: "00_today_tasks"}
+	msg := s.CreateTaskMessage([]task.Task{}, []task.Task{})
+
+	if !strings.Contains(msg, "今日のタスクは全て片付いています") {
+		t.Errorf("CreateTaskMessage() = %q, want praise message", msg)
+	}
+	if strings.Contains(msg, "Key Tasks") {
+		t.Errorf("CreateTaskMessage() = %q, should not contain %q", msg, "Key Tasks")
+	}
+	if strings.Contains(msg, "Dead Tasks") {
+		t.Errorf("CreateTaskMessage() = %q, should not contain %q", msg, "Dead Tasks")
+	}
+}
+
+func TestCreateTaskMessage_EscapesTitle(t *testing.T) {
+	tasks := []task.Task{{Title: "A->B & <!channel>", ShortURL: "https://notion.so/1"}}
+	got := slack.Slack{}.CreateTaskMessage(tasks, tasks)
+	want := "<https://notion.so/1|A-&gt;B &amp; &lt;!channel&gt;>"
+	if c := strings.Count(got, want); c != 2 {
+		t.Errorf("CreateTaskMessage() = %q, want %q to appear twice", got, want)
 	}
 }

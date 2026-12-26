@@ -12,12 +12,12 @@ import (
 )
 
 var (
-	inFlight             metric.Int64UpDownCounter
-	requestCounter       metric.Int64Counter
-	requestDuration      metric.Float64Histogram
-	responseSizeHist     metric.Int64Histogram
-	runningVersionGauge  metric.Int64UpDownCounter
-	requestCountPerPath  metric.Int64Counter
+	inFlight            metric.Int64UpDownCounter
+	requestCounter      metric.Int64Counter
+	requestDuration     metric.Float64Histogram
+	responseSizeHist    metric.Int64Histogram
+	runningVersionGauge metric.Int64UpDownCounter
+	requestCountPerPath metric.Int64Counter
 )
 
 func init() {

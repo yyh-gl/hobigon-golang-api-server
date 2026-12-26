@@ -20,6 +20,8 @@ import (
 func main() {
 	ctx := context.Background()
 
+	log.NewLogger()
+
 	shutdown, err := telemetry.SetupOTel(ctx)
 	if err != nil {
 		log.Error(ctx, fmt.Errorf("failed to setup OpenTelemetry: %w", err))
@@ -28,7 +30,10 @@ func main() {
 	defer func() { _ = shutdown(ctx) }()
 
 	diContainer := initApp()
-	defer func() { _ = diContainer.DB.Close() }()
+	// テスト環境以外ではDBへ接続していないためnilになる
+	if diContainer.DB != nil {
+		defer func() { _ = diContainer.DB.Close() }()
+	}
 
 	router := newRouter(diContainer)
 
@@ -134,6 +139,14 @@ func newRouter(diContainer *di.ContainerAPI) *mux.Router {
 			diContainer.HandlerNotification.NotifyPokemonEventToSlack,
 			"/api/v1/notifications/slack/pokemon/events",
 			"pokemon_events_notification_send",
+		),
+	).Methods(http.MethodPost)
+
+	r.HandleFunc(
+		middleware.CreateHandlerFuncWithMiddleware(
+			diContainer.HandlerNotification.NotifyToLINE,
+			"/api/v1/notifications/line/{bot_key}/messages/{message_key}",
+			"line_notification_send",
 		),
 	).Methods(http.MethodPost)
 

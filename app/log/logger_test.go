@@ -14,6 +14,7 @@ func TestInfo_doesNotPanic(t *testing.T) {
 			t.Fatalf("Info panicked: %v", r)
 		}
 	}()
+	log.NewLogger()
 	log.Info(context.Background(), "test message")
 }
 
@@ -23,5 +24,6 @@ func TestError_doesNotPanic(t *testing.T) {
 			t.Fatalf("Error panicked: %v", r)
 		}
 	}()
+	log.NewLogger()
 	log.Error(context.Background(), errors.New("test error"))
 }

@@ -18,12 +18,11 @@ type DB = gorm.DB
 
 // NewDB : DBコネクションを生成
 func NewDB() (db *DB) {
+	// DBを使う機能を今は使用していないのでMySQLへの接続をなくす
 	if app.IsTest() {
-		db = newSQLiteConnect()
-	} else {
-		db = newMySQLConnect()
+		return newSQLiteConnect()
 	}
-	return db
+	return nil
 }
 
 // newMySQLConnect : DB（MySQL）コネクションを生成

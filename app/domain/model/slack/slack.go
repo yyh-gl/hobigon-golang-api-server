@@ -3,6 +3,7 @@ package slack
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/task"
 )
@@ -32,23 +33,32 @@ func (s Slack) GetWebHookURL() (webHookURL string) {
 // CreateTaskMessage : タスク通知用のメッセージを作成
 // FIXME: Trello -> Notion への移行を突貫工事で作ったのでリファクタ推奨
 func (s Slack) CreateTaskMessage(cautionTasks []task.Task, deadTasks []task.Task) string {
-	message := ":mario2: Key Tasks :mario2:\n"
-	for i, t := range cautionTasks {
-		due := "なるはや"
-		if t.Due != nil {
-			due = t.Due.Format("2006-01-02")
-		}
-		message += fmt.Sprintf("%d: <%s|%s> :alarm_clock:`%s`\n", i+1, t.ShortURL, t.Title, due)
+	if len(cautionTasks) == 0 && len(deadTasks) == 0 {
+		return ":tada: 今日のタスクは全て片付いています！お疲れ様でした :tada:"
 	}
 
-	message += "\n\n:space_invader: Dead Tasks :space_invader:\n"
-	for i, t := range deadTasks {
-		due := "なるはや"
-		if t.Due != nil {
-			due = t.Due.Format("2006-01-02")
-		}
-		message += fmt.Sprintf("%d: <%s|%s> :alarm_clock:`%s`\n", i+1, t.ShortURL, t.Title, due)
-	}
+	return ":mario2: Key Tasks :mario2:\n" + createTaskLines(cautionTasks) +
+		"\n\n:space_invader: Dead Tasks :space_invader:\n" + createTaskLines(deadTasks)
+}
 
-	return message
+// createTaskLines : タスクを1行ずつ番号付きで列挙
+func createTaskLines(tasks []task.Task) string {
+	var lines strings.Builder
+	for i, t := range tasks {
+		due := "なるはや"
+		if t.Deadline != nil {
+			due = t.Deadline.Format("2006-01-02")
+		}
+		fmt.Fprintf(&lines, "%d: <%s|%s> :alarm_clock:`%s`\n", i+1, t.ShortURL, EscapeText(t.Title), due)
+	}
+	return lines.String()
+}
+
+// textEscaper : Slackの制御文字を置換
+// ref: https://docs.slack.dev/messaging/formatting-message-text/#escaping
+var textEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// EscapeText : 外部から取得した文字列を、Slackのメッセージに安全に埋め込める形へ変換
+func EscapeText(s string) string {
+	return textEscaper.Replace(s)
 }

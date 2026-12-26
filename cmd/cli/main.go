@@ -10,8 +10,9 @@ import (
 )
 
 func main() {
+	log.NewLogger()
+
 	diContainer := initApp()
-	defer func() { _ = diContainer.DB.Close() }()
 
 	cliApp := cli.NewApp()
 
@@ -26,6 +27,30 @@ func main() {
 			Aliases: []string{"ntt"},
 			Usage:   "Notify the today's tasks to Slack",
 			Action:  diContainer.HandlerNotification.NotifyTodayTasksToSlack,
+		},
+		{
+			Name:    "notify-pokemon-event",
+			Aliases: []string{"npe"},
+			Usage:   "Notify the Pokémon card event to Slack",
+			Action:  diContainer.HandlerNotification.NotifyPokemonEventToSlack,
+		},
+		{
+			Name:    "notify-to-line",
+			Aliases: []string{"ntl"},
+			Usage:   "Notify a message to a LINE bot, selected by --bot-key and --message-key",
+			Flags: []cli.Flag{
+				cli.StringFlag{
+					Name:     "bot-key",
+					Usage:    "target LINE bot key (e.g. son)",
+					Required: true,
+				},
+				cli.StringFlag{
+					Name:     "message-key",
+					Usage:    "message key defined in config/line_messages.yaml (e.g. coop, seisenkan)",
+					Required: true,
+				},
+			},
+			Action: diContainer.HandlerNotification.NotifyToLINE,
 		},
 	}
 

@@ -1,12 +1,10 @@
 package blog_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/blog"
-	"github.com/yyh-gl/hobigon-golang-api-server/app/infra/dto"
 )
 
 func TestNewBlog(t *testing.T) {
@@ -18,6 +16,8 @@ func TestNewBlog(t *testing.T) {
 		{"正常系：1文字", "a", false},
 		{"正常系：50文字", strings.Repeat("a", 50), false},
 		{"異常系：51文字", strings.Repeat("a", 51), true},
+		{"正常系：マルチバイト50文字", strings.Repeat("あ", 50), false},
+		{"異常系：マルチバイト51文字", strings.Repeat("あ", 51), true},
 		{"正常系：空文字", "", false},
 	}
 	for _, tt := range tests {
@@ -100,11 +100,10 @@ func TestBlog_CreateLikeMessage(t *testing.T) {
 	}
 }
 
-func TestConvertToEntity(t *testing.T) {
-	d := dto.BlogDTO{Title: "dto-title", Count: 5}
-	b := blog.ConvertToEntity(context.Background(), d)
-	if got := b.Title().String(); got != "dto-title" {
-		t.Errorf("Title = %q, want \"dto-title\"", got)
+func TestReconstruct(t *testing.T) {
+	b := blog.Reconstruct("saved-title", 5)
+	if got := b.Title().String(); got != "saved-title" {
+		t.Errorf("Title = %q, want \"saved-title\"", got)
 	}
 	if got := b.Count().Int(); got != 5 {
 		t.Errorf("Count = %d, want 5", got)

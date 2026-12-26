@@ -8,7 +8,7 @@ on:
       - 'v[1-9]+.[0-9]+.[0-9]+'
 
 env:
-  GO_VERSION: 1.25
+  GO_VERSION: 1.27.3
 
 jobs:
   test:
@@ -16,14 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: ~/go/pkg/mod
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
@@ -39,43 +39,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           args: --timeout 5m0s
-
-  success_notification:
-    name: Success notification
-    needs: [ test, lint ]
-    runs-on: ubuntu-latest
-    if: always()
-    steps:
-      - uses: technote-space/workflow-conclusion-action@v3
-      - uses: rtCamp/action-slack-notify@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_50 }}
-          SLACK_TITLE: "[hobigon-golang-api-server] CI Success"
-        if: env.WORKFLOW_CONCLUSION == 'success'
-
-  failure_notification:
-    name: Failure notification
-    needs: [ test, lint ]
-    runs-on: ubuntu-latest
-    if: always()
-    steps:
-      - uses: technote-space/workflow-conclusion-action@v3
-      - uses: rtCamp/action-slack-notify@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_50 }}
-          SLACK_TITLE: "[hobigon-golang-api-server] CI Failure"
-          SLACK_COLOR: danger
-        if: env.WORKFLOW_CONCLUSION == 'failure'
