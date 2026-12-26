@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
 	model "github.com/yyh-gl/hobigon-golang-api-server/app/domain/model/task"
 )
 
@@ -84,5 +87,20 @@ func TestUpdateTaskStatus_ErrorStatus(t *testing.T) {
 	err := NewTask().UpdateTaskStatus(context.Background(), model.Task{ID: "1"}, model.StatusDoing)
 	if err == nil || !strings.Contains(err.Error(), "invalid status") {
 		t.Errorf("UpdateTaskStatus() error = %v, want error with response body", err)
+	}
+}
+
+func TestFetchActiveTasks_RecordsClientSpan(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).Tracer("test")
+	ctx, _ := tracer.Start(context.Background(), "parent")
+	// 実際に送信しないよう、キャンセル済みのcontextを使う
+	ctx, cancel := context.WithCancel(ctx)
+	cancel()
+
+	_, _ = NewTask().FetchActiveTasks(ctx)
+
+	if got := len(recorder.Ended()); got != 1 {
+		t.Errorf("recorded %d spans, want 1", got)
 	}
 }

@@ -24,8 +24,6 @@ func Recorder(h http.HandlerFunc) http.HandlerFunc {
 			io.Closer
 		}{io.MultiReader(bytes.NewReader(reqBody), r.Body), r.Body}
 
-		CountUpRequestCountPerPath(r.URL.Path)
-
 		h.ServeHTTP(&rec, r)
 
 		log.InfoRequestAndResponse(r.Context(), r, reqBody, &rec)

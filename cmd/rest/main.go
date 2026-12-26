@@ -10,17 +10,28 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/yyh-gl/hobigon-golang-api-server/app"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/log"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/presentation/rest/middleware"
 	"github.com/yyh-gl/hobigon-golang-api-server/cmd/rest/di"
+	"github.com/yyh-gl/hobigon-golang-api-server/cmd/rest/telemetry"
 )
 
 func main() {
 	ctx := context.Background()
 
 	log.NewLogger()
+
+	shutdownTelemetry, err := telemetry.Setup(ctx)
+	if err != nil {
+		log.Error(ctx, fmt.Errorf("failed to setup OpenTelemetry: %w", err))
+		os.Exit(1)
+	}
+	defer func() {
+		if err := shutdownTelemetry(); err != nil {
+			log.Error(context.Background(), fmt.Errorf("failed to shutdown OpenTelemetry: %w", err))
+		}
+	}()
 
 	diContainer := initApp()
 	// テスト環境以外ではDBへ接続していないためnilになる
@@ -142,8 +153,6 @@ func newRouter(diContainer *di.ContainerAPI) *mux.Router {
 			"line_notification_send",
 		),
 	).Methods(http.MethodPost)
-
-	r.Handle("/metrics", promhttp.Handler())
 
 	return r
 }

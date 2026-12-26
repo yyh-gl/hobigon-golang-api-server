@@ -3,7 +3,7 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/yyh-gl/hobigon-golang-api-server/app/log"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 type Path = string
@@ -11,10 +11,12 @@ type Path = string
 func CreateHandlerFuncWithMiddleware(h http.HandlerFunc, path Path, handlerName string) (Path, http.HandlerFunc) {
 	h = CORS(h)
 	h = Recorder(h)
-	h = InstrumentPrometheus(h, path, handlerName)
+	h = CountActiveRequests(h)
+	instrumented := otelhttp.NewHandler(h, handlerName)
 
 	return path, func(w http.ResponseWriter, r *http.Request) {
-		r = r.WithContext(log.SetTraceIDToContext(r.Context()))
-		h.ServeHTTP(w, r)
+		// otelhttpはhttp.routeをr.Patternから取得するが、gorilla/muxはr.Patternを設定しない
+		r.Pattern = path
+		instrumented.ServeHTTP(w, r)
 	}
 }
