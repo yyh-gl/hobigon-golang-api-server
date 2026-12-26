@@ -31,6 +31,7 @@ func Setup(ctx context.Context) (shutdown func() error, err error) {
 
 	res, err := resource.New(ctx,
 		resource.WithTelemetrySDK(),
+		resource.WithService(),
 		resource.WithAttributes(
 			semconv.ServiceName("hobigon-rest"),
 			semconv.ServiceVersion(app.GetVersion()),

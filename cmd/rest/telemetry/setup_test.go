@@ -180,6 +180,10 @@ func TestSetup_AttachesResource(t *testing.T) {
 				t.Errorf("resource attribute %s = %q, want %q", k, got[k], v)
 			}
 		}
+		// 複数のPodから届く同じ系列を区別するために必要
+		if got["service.instance.id"] == "" {
+			t.Error("resource attribute service.instance.id is empty")
+		}
 	}
 }
 
