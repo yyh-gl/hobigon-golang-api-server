@@ -3,7 +3,7 @@ package cli
 import (
 	"context"
 
-	"github.com/urfave/cli"
+	"github.com/urfave/cli/v3"
 	"github.com/yyh-gl/hobigon-golang-api-server/app"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/log"
 	"github.com/yyh-gl/hobigon-golang-api-server/app/usecase"
@@ -11,9 +11,9 @@ import (
 
 // Notification : Notification用CLIサービスのインターフェース
 type Notification interface {
-	NotifyTodayTasksToSlack(c *cli.Context) error
-	NotifyPokemonEventToSlack(c *cli.Context) error
-	NotifyToLINE(c *cli.Context) error
+	NotifyTodayTasksToSlack(ctx context.Context, cmd *cli.Command) error
+	NotifyPokemonEventToSlack(ctx context.Context, cmd *cli.Command) error
+	NotifyToLINE(ctx context.Context, cmd *cli.Command) error
 }
 
 type notification struct {
@@ -28,9 +28,8 @@ func NewNotification(u usecase.Notification) Notification {
 }
 
 // NotifyTodayTasksToSlack : 今日のタスク一覧をSlackに通知
-func (n notification) NotifyTodayTasksToSlack(c *cli.Context) error {
-	ctx := context.TODO()
-	ctx = context.WithValue(ctx, app.ContextKeyCLI, c)
+func (n notification) NotifyTodayTasksToSlack(ctx context.Context, cmd *cli.Command) error {
+	ctx = context.WithValue(ctx, app.ContextKeyCLI, cmd)
 
 	if _, err := n.u.NotifyTodayTasksToSlack(ctx); err != nil {
 		log.Error(ctx, err)
@@ -40,9 +39,8 @@ func (n notification) NotifyTodayTasksToSlack(c *cli.Context) error {
 }
 
 // NotifyPokemonEventToSlack : ポケモンカードのイベント情報をSlackに通知
-func (n notification) NotifyPokemonEventToSlack(c *cli.Context) error {
-	ctx := context.TODO()
-	ctx = context.WithValue(ctx, app.ContextKeyCLI, c)
+func (n notification) NotifyPokemonEventToSlack(ctx context.Context, cmd *cli.Command) error {
+	ctx = context.WithValue(ctx, app.ContextKeyCLI, cmd)
 
 	if _, err := n.u.NotifyPokemonEvent(ctx); err != nil {
 		log.Error(ctx, err)
@@ -52,12 +50,11 @@ func (n notification) NotifyPokemonEventToSlack(c *cli.Context) error {
 }
 
 // NotifyToLINE : 指定されたBot・メッセージキーでLINEに通知
-func (n notification) NotifyToLINE(c *cli.Context) error {
-	ctx := context.TODO()
-	ctx = context.WithValue(ctx, app.ContextKeyCLI, c)
+func (n notification) NotifyToLINE(ctx context.Context, cmd *cli.Command) error {
+	ctx = context.WithValue(ctx, app.ContextKeyCLI, cmd)
 
-	botKey := c.String("bot-key")
-	messageKey := c.String("message-key")
+	botKey := cmd.String("bot-key")
+	messageKey := cmd.String("message-key")
 	if err := n.u.NotifyToLINE(ctx, botKey, messageKey); err != nil {
 		log.Error(ctx, err)
 		return err
